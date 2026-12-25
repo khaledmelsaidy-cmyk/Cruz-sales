@@ -83,8 +83,8 @@ class _MainPageState extends State<MainPage> {
       final s = await client.from('sales').select().isFilter('deleted_at', null).order('created_at', ascending: false).limit(500);
       final c = await client.from('collections').select().isFilter('deleted_at', null).order('created_at', ascending: false).limit(500);
       final e = await client.from('expenses').select().isFilter('deleted_at', null).order('created_at', ascending: false).limit(500);
-      final r = isManager ? await client.from('change_requests').select().order('created_at', ascending: false).limit(500) : <Map<String,dynamic>>[];
-      final d = isManager ? await client.from('debt_adjustments').select().isFilter('deleted_at', null).order('created_at', ascending: false).limit(500) : <Map<String,dynamic>>[];
+      final r = p['role'] == 'manager' ? await client.from('change_requests').select().order('created_at', ascending: false).limit(500) : <Map<String,dynamic>>[];
+      final d = p['role'] == 'manager' ? await client.from('debt_adjustments').select().isFilter('deleted_at', null).order('created_at', ascending: false).limit(500) : <Map<String,dynamic>>[];
       if (!mounted) return;
       setState(() { profile=Map<String,dynamic>.from(p); sales=List<Map<String,dynamic>>.from(s); collections=List<Map<String,dynamic>>.from(c); expenses=List<Map<String,dynamic>>.from(e); requests=List<Map<String,dynamic>>.from(r); adjustments=List<Map<String,dynamic>>.from(d); loading=false; error=''; });
     } catch(e) { if(mounted) setState(() { loading=false; error=e.toString(); }); }
