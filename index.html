@@ -55,6 +55,20 @@ th{background:#f6f8fa;color:#4b5d70}
 .pill{display:inline-block;border-radius:20px;background:#edf2f7;padding:5px 9px;font-size:11px;color:#38516a}
 .toast{position:fixed;bottom:18px;left:18px;right:18px;max-width:480px;margin:auto;background:#173b59;color:white;padding:13px 16px;border-radius:12px;box-shadow:0 8px 30px #0002;z-index:10}
 footer{text-align:center;color:#8793a1;font-size:11px;padding:20px}
+
+/* Representative home screen */
+.rep-home{display:none;margin:4px 0 16px}
+body.rep-mode .rep-home{display:block}
+body.rep-mode #page-dashboard .content-grid> .card:first-child{display:none}
+.rep-welcome{padding:18px;border:1px solid #806333;border-radius:16px;background:linear-gradient(130deg,#172b40,#0c1420);margin-bottom:12px}
+.rep-welcome h2{margin:0 0 6px;color:#f1d18c;font-size:20px}
+.rep-welcome p{margin:0;color:#bdc9d7;font-size:13px}
+.rep-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.rep-shortcut{min-height:92px;text-align:right;padding:15px;border:1px solid #33465d;border-radius:14px;background:linear-gradient(145deg,#172638,#101a27);color:#f0f4f9;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.rep-shortcut b{font-size:15px;color:#e2bb6b}
+.rep-shortcut span{font-size:12px;color:#aab8c8;font-weight:400}
+body.rep-mode #page-dashboard .grid{margin-top:12px}
+@media(max-width:760px){.rep-shortcut{min-height:88px}}
 @media(max-width:760px){
 .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .content-grid{grid-template-columns:1fr}
@@ -143,6 +157,15 @@ footer{color:#718197}
 </div>
 
 <section id="page-dashboard">
+<div class="rep-home">
+ <div class="rep-welcome"><h2>أهلاً بيك في CRUZ</h2><p>تابع شغلك وسجّل عملياتك اليومية من مكان واحد.</p></div>
+ <div class="rep-shortcuts">
+  <button class="rep-shortcut" data-go-page="sales"><b>＋ تسجيل بيع</b><span>إضافة طلب مطعم جديد</span></button>
+  <button class="rep-shortcut" data-go-page="collections"><b>⇩ تسجيل تحصيل</b><span>تسجيل المبالغ المستلمة</span></button>
+  <button class="rep-shortcut" data-go-page="expenses"><b>− تسجيل مصروف</b><span>إضافة مصروفات الشغل</span></button>
+  <button class="rep-shortcut" data-go-page="debts"><b>▤ حسابات المطاعم</b><span>متابعة أرصدة المطاعم</span></button>
+ </div>
+</div>
 <div class="grid">
 <div class="card stat">
 <div class="k">إجمالي المبيعات</div>
@@ -332,6 +355,7 @@ document.querySelectorAll('input[type="date"]').forEach(x=>x.value=dateToday());
 }
 
 function showApp(){
+document.body.classList.toggle("rep-mode",profile?.role!=="manager");
 $("loginView").classList.add("hidden");
 $("appView").classList.remove("hidden");
 $("logoutBtn").classList.remove("hidden");
@@ -600,6 +624,8 @@ await loadData();
 }
 
 document.addEventListener("click",async e=>{
+const shortcut=e.target.closest("[data-go-page]");
+if(shortcut){showPage(shortcut.dataset.goPage);return;}
 const writeoff=e.target.closest(".writeoff-debt");
 if(writeoff){writeoff.disabled=true;await createDebtWriteoff(writeoff.dataset.customer,Number(writeoff.dataset.balance));writeoff.disabled=false;return;}
 const del=e.target.closest(".request-delete");
