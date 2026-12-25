@@ -469,7 +469,9 @@ const {error}=await db.from(table).delete().eq("id",id);
 if(error){btn.disabled=false;toast("تعذر الحذف: "+error.message);return;}
 toast("تم حذف العملية #"+id);
 await loadData();
-});\n\n$("nav").onclick=e=>{
+});
+
+$("nav").onclick=e=>{
 const b=e.target.closest("button[data-page]");
 if(b)showPage(b.dataset.page);
 };
