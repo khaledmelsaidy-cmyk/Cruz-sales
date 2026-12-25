@@ -458,7 +458,18 @@ if(error)$("loginError").textContent=error.message;
 
 $("logoutBtn").onclick=()=>db?.auth.signOut();
 
-document.addEventListener("click",async e=>{\nconst btn=e.target.closest(".delete-row");\nif(!btn)return;\nconst table=btn.dataset.table,id=btn.dataset.id;\nif(!["sales","collections","expenses"].includes(table))return;\nif(!confirm("متأكد إنك عايز تحذف العملية رقم #"+id+"؟ لا يمكن التراجع عن الحذف."))return;\nbtn.disabled=true;\nconst {error}=await db.from(table).delete().eq("id",id);\nif(error){btn.disabled=false;toast("تعذر الحذف: "+error.message);return;}\ntoast("تم حذف العملية #"+id);\nawait loadData();\n});\n\n$("nav").onclick=e=>{
+document.addEventListener("click",async e=>{
+const btn=e.target.closest(".delete-row");
+if(!btn)return;
+const table=btn.dataset.table,id=btn.dataset.id;
+if(!["sales","collections","expenses"].includes(table))return;
+if(!confirm("متأكد إنك عايز تحذف العملية رقم #"+id+"؟ لا يمكن التراجع عن الحذف."))return;
+btn.disabled=true;
+const {error}=await db.from(table).delete().eq("id",id);
+if(error){btn.disabled=false;toast("تعذر الحذف: "+error.message);return;}
+toast("تم حذف العملية #"+id);
+await loadData();
+});\n\n$("nav").onclick=e=>{
 const b=e.target.closest("button[data-page]");
 if(b)showPage(b.dataset.page);
 };
