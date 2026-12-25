@@ -395,21 +395,24 @@ $("debtRows").innerHTML=Object.entries(by).map(([n,v])=>`<tr><td>${esc(n)}</td><
 }
 
 async function loadData(){
-const [s,c,e]=await Promise.all([
-db.from("sales").select("*").order("created_at",{ascending:false}).limit(500),
-db.from("collections").select("*").order("created_at",{ascending:false}).limit(500),
-db.from("expenses").select("*").order("created_at",{ascending:false}).limit(500)
+const [s,c,e,r]=await Promise.all([
+db.from("sales").select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
+db.from("collections").select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
+db.from("expenses").select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
+profile?.role==="manager"?db.from("change_requests").select("*").order("created_at",{ascending:false}).limit(500):Promise.resolve({data:[],error:null})
 ]);
 
-if(s.error||c.error||e.error){
-toast("تعذر تحميل البيانات: "+(s.error||c.error||e.error).message);
+if(s.error||c.error||e.error||r.error){
+toast("تعذر تحميل البيانات: "+(s.error||c.error||e.error||r.error).message);
 return;
 }
 
 sales=s.data||[];
 collections=c.data||[];
 expenses=e.data||[];
+changeRequests=r.data||[];
 render();
+renderRequests();
 }
 
 async function boot(){
