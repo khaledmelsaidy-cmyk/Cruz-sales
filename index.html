@@ -275,10 +275,12 @@ footer{color:#718197}
 <p class="muted">الرصيد = إجمالي فواتير البيع − إجمالي التحصيلات. الرصيد الموجب يعني أن على المطعم مديونية.</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th>المطعم</th><th>إجمالي المبيعات</th><th>إجمالي التحصيلات</th><th>الرصيد</th></tr></thead>
+<thead><tr><th>المطعم</th><th>إجمالي المبيعات</th><th>إجمالي التحصيلات</th><th>المديونية المحذوفة</th><th>الرصيد المتبقي</th><th>إجراء المدير</th></tr></thead>
 <tbody id="debtRows"></tbody>
 </table>
 </div>
+<h3 class="section-title" style="margin-top:18px">سجل إعفاءات / حذف المديونيات</h3>
+<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>المطعم</th><th>المبلغ المحذوف</th><th>السبب</th><th>بواسطة</th></tr></thead><tbody id="debtAdjustmentsRows"></tbody></table></div>
 </div>
 </section>
 <section id="page-requests" class="hidden"><div class="card"><h3 class="section-title">طلبات الحذف والتعديل</h3><p class="muted">راجع الطلب والقيمة القديمة والتعديل المقترح، ثم وافق أو ارفض. الحذف المعتمد قابل للاستعادة.</p><div class="table-wrap"><table style="min-width:900px"><thead><tr><th>رقم الطلب</th><th>نوع الطلب</th><th>المندوب</th><th>العملية</th><th>التفاصيل القديمة</th><th>التعديل المقترح / السبب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="requestRows"></tbody></table></div></div></section>
@@ -297,7 +299,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_smL5GSex_Ns7gcARdhIOrw_gU4wdZ8S";
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("YOUR_") && !SUPABASE_ANON_KEY.includes("YOUR_");
 
 const $ = id => document.getElementById(id);
-let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],changeRequests=[],realtimeChannel=null,deferredInstallPrompt=null;
+let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],changeRequests=[],debtAdjustments=[],realtimeChannel=null,deferredInstallPrompt=null;
 
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;$("installBtn").classList.remove("hidden");});
 $("installBtn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("installBtn").classList.add("hidden");};
@@ -388,22 +390,24 @@ const recent=[
 $("recentRows").innerHTML=recent.map(x=>`<tr><td>${x.kind}</td><td>${esc(x.name)}</td><td>${money(x.val)}</td><td>${esc(x.date)}</td></tr>`).join("")||'<tr><td colspan="4">لا توجد عمليات بعد</td></tr>';
 
 const by={};
-sales.forEach(x=>{by[x.customer_name]??={s:0,c:0};by[x.customer_name].s+=Number(x.total??x.quantity*x.unit_price);});
-collections.forEach(x=>{by[x.customer_name]??={s:0,c:0};by[x.customer_name].c+=Number(x.amount);});
-
-$("debtRows").innerHTML=Object.entries(by).map(([n,v])=>`<tr><td>${esc(n)}</td><td>${money(v.s)}</td><td>${money(v.c)}</td><td style="color:${v.s-v.c>0?"#c44949":"#16845b"};font-weight:bold">${money(v.s-v.c)}</td></tr>`).join("")||'<tr><td colspan="4">لا توجد حسابات بعد</td></tr>';
+sales.forEach(x=>{by[x.customer_name]??={s:0,c:0,w:0};by[x.customer_name].s+=Number(x.total??x.quantity*x.unit_price);});
+collections.forEach(x=>{by[x.customer_name]??={s:0,c:0,w:0};by[x.customer_name].c+=Number(x.amount);});
+debtAdjustments.forEach(x=>{by[x.customer_name]??={s:0,c:0,w:0};by[x.customer_name].w+=Number(x.amount);});
+$("debtRows").innerHTML=Object.entries(by).map(([n,v])=>{const balance=v.s-v.c-v.w;const action=profile?.role==="manager"&&balance>0?`<button class="danger writeoff-debt" data-customer="${esc(n)}" data-balance="${balance}" style="padding:6px 9px">حذف مديونية</button>`:"—";return `<tr><td>${esc(n)}</td><td>${money(v.s)}</td><td>${money(v.c)}</td><td>${money(v.w)}</td><td style="color:${balance>0?"#ff7777":"#48c995"};font-weight:bold">${money(balance)}</td><td>${action}</td></tr>`;}).join("")||'<tr><td colspan="6">لا توجد حسابات بعد</td></tr>';
+$("debtAdjustmentsRows").innerHTML=debtAdjustments.map(x=>`<tr><td>${esc(x.created_at?.slice(0,10))}</td><td>${esc(x.customer_name)}</td><td>${money(x.amount)}</td><td>${esc(x.reason||"—")}</td><td>${esc(x.created_by_name||"المدير")}</td></tr>`).join("")||'<tr><td colspan="5">لا توجد تسويات مديونية</td></tr>';
 }
 
 async function loadData(){
-const [s,c,e,r]=await Promise.all([
+const [s,c,e,r,d]=await Promise.all([
 db.from("sales").select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
 db.from("collections").select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
 db.from("expenses").select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
-profile?.role==="manager"?db.from("change_requests").select("*").order("created_at",{ascending:false}).limit(500):Promise.resolve({data:[],error:null})
+profile?.role==="manager"?db.from("change_requests").select("*").order("created_at",{ascending:false}).limit(500):Promise.resolve({data:[],error:null}),
+profile?.role==="manager"?db.from("debt_adjustments").select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500):Promise.resolve({data:[],error:null})
 ]);
 
-if(s.error||c.error||e.error||r.error){
-toast("تعذر تحميل البيانات: "+(s.error||c.error||e.error||r.error).message);
+if(s.error||c.error||e.error||r.error||d.error){
+toast("تعذر تحميل البيانات: "+(s.error||c.error||e.error||r.error||d.error).message);
 return;
 }
 
@@ -411,6 +415,7 @@ sales=s.data||[];
 collections=c.data||[];
 expenses=e.data||[];
 changeRequests=r.data||[];
+debtAdjustments=d.data||[];
 render();
 renderRequests();
 }
@@ -441,6 +446,7 @@ async function enter(user){
  .on("postgres_changes",{event:"INSERT",schema:"public",table:"expenses"},()=>{toast("تم تسجيل مصروف جديد");loadData();})
  .on("postgres_changes",{event:"INSERT",schema:"public",table:"change_requests"},()=>{if(profile?.role==="manager"){toast("وصل طلب حذف أو تعديل جديد");loadData();}})
  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"change_requests"},()=>{if(profile?.role==="manager")loadData();})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"debt_adjustments"},()=>{if(profile?.role==="manager")loadData();})
  .subscribe();
  }catch(err){console.error("CRUZ enter error:",err);$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginError").textContent="تم تسجيل الدخول لكن تعذر فتح الداشبورد: "+(err?.message||"خطأ غير معروف");}
 }
@@ -497,6 +503,20 @@ if(error){toast("لم يتم إرسال الطلب: "+error.message);return;}
 toast(type==="delete"?"تم إرسال طلب الحذف للمدير":"تم إرسال طلب التعديل للمدير");
 }
 
+async function createDebtWriteoff(customer,balance){
+if(profile?.role!=="manager"){toast("الصلاحية للمدير فقط");return;}
+const amountText=prompt("مديونية "+customer+": "+money(balance)+" جنيه\nاكتب المبلغ المراد حذفه:",String(balance));
+if(amountText===null)return;
+const amount=Number(amountText);
+if(!Number.isFinite(amount)||amount<=0||amount>balance){toast("اكتب مبلغًا صحيحًا لا يتجاوز المديونية الحالية");return;}
+const reason=prompt("سبب حذف / إعفاء المديونية:");
+if(reason===null)return;
+const {error}=await db.from("debt_adjustments").insert({customer_name:customer,amount,reason:reason.trim()||"إعفاء مديونية",created_by:currentUser.id,created_by_name:profile.full_name||currentUser.email});
+if(error){toast("تعذر حذف المديونية: "+error.message);return;}
+toast("تم حذف "+money(amount)+" جنيه من مديونية "+customer);
+await loadData();
+}
+
 async function reviewRequest(id,decision){
 const req=changeRequests.find(x=>String(x.id)===String(id));
 if(!req||req.status!=="pending")return;
@@ -528,6 +548,8 @@ await loadData();
 }
 
 document.addEventListener("click",async e=>{
+const writeoff=e.target.closest(".writeoff-debt");
+if(writeoff){writeoff.disabled=true;await createDebtWriteoff(writeoff.dataset.customer,Number(writeoff.dataset.balance));writeoff.disabled=false;return;}
 const del=e.target.closest(".request-delete");
 const edit=e.target.closest(".request-edit");
 const approve=e.target.closest(".approve-request");
