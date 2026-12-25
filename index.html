@@ -385,75 +385,43 @@ render();
 }
 
 async function boot(){
-if(!configured){
-$("loginError").textContent="يلزم ربط التطبيق بقاعدة بيانات Supabase أولًا. راجع ملف README.";
-$("loginBtn").disabled=true;
-return;
-}
-
-db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-const {data:{session}}=await db.auth.getSession();
-if(session) await enter(session.user);
-
-db.auth.onAuthStateChange(async(_event,session)=>{
-if(session) await enter(session.user);
-else{
-currentUser=null;
-profile=null;
-$("appView").classList.add("hidden");
-$("loginView").classList.remove("hidden");
-$("logoutBtn").classList.add("hidden");
-$("userLabel").classList.add("hidden");
-}
-});
+ try{
+ if(!configured){$("loginError").textContent="يلزم ربط التطبيق بقاعدة بيانات Supabase أولًا. راجع ملف README.";$("loginBtn").disabled=true;return;}
+ if(!window.supabase?.createClient) throw new Error("تعذر تحميل مكتبة تسجيل الدخول. حدّث الصفحة أو افتحها من Chrome.");
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const {data,error}=await db.auth.getSession();if(error) throw error;
+ if(data?.session) await enter(data.session.user);
+ db.auth.onAuthStateChange((event)=>{
+ if(event==="SIGNED_OUT"){currentUser=null;profile=null;sales=[];collections=[];expenses=[];$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("logoutBtn").classList.add("hidden");$("userLabel").classList.add("hidden");}
+ });
+ }catch(err){console.error("CRUZ boot error:",err);$("loginError").textContent="تعذر تشغيل التطبيق: "+(err?.message||"خطأ غير معروف");}
 }
 
 async function enter(user){
-currentUser=user;
-const {data,error}=await db.from("profiles").select("*").eq("id",user.id).single();
-
-if(error||!data){
-await db.auth.signOut();
-$("loginError").textContent="الحساب غير مضاف إلى ملفات CRUZ. تواصل مع المدير.";
-return;
-}
-
-profile=data;
-showApp();
-setDateDefaults();
-await loadData();
-
-if(realtimeChannel) db.removeChannel(realtimeChannel);
-
-realtimeChannel=db.channel("cruz-live")
-.on("postgres_changes",{event:"INSERT",schema:"public",table:"sales"},()=>{
-toast("تم تسجيل عملية بيع جديدة");
-loadData();
-})
-.on("postgres_changes",{event:"INSERT",schema:"public",table:"collections"},()=>{
-toast("تم تسجيل تحصيل جديد");
-loadData();
-})
-.on("postgres_changes",{event:"INSERT",schema:"public",table:"expenses"},()=>{
-toast("تم تسجيل مصروف جديد");
-loadData();
-})
-.subscribe();
+ try{
+ currentUser=user;$("loginError").textContent="";
+ const {data,error}=await db.from("profiles").select("*").eq("id",user.id).single();
+ if(error||!data) throw new Error(error?.message||"الحساب غير مضاف إلى ملفات CRUZ.");
+ profile=data;showApp();setDateDefaults();await loadData();
+ if(realtimeChannel) db.removeChannel(realtimeChannel);
+ realtimeChannel=db.channel("cruz-live")
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"sales"},()=>{toast("تم تسجيل عملية بيع جديدة");loadData();})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"collections"},()=>{toast("تم تسجيل تحصيل جديد");loadData();})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"expenses"},()=>{toast("تم تسجيل مصروف جديد");loadData();})
+ .subscribe();
+ }catch(err){console.error("CRUZ enter error:",err);$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginError").textContent="تم تسجيل الدخول لكن تعذر فتح الداشبورد: "+(err?.message||"خطأ غير معروف");}
 }
 
 $("loginBtn").onclick=async()=>{
-if(!db){
-$("loginError").textContent="قاعدة البيانات غير مربوطة بعد.";
-return;
-}
-$("loginError").textContent="";
-$("loginBtn").disabled=true;
-const {error}=await db.auth.signInWithPassword({
-email:$("email").value.trim(),
-password:$("password").value
-});
-$("loginBtn").disabled=false;
-if(error)$("loginError").textContent=error.message;
+ if(!db){$("loginError").textContent="قاعدة البيانات غير مربوطة بعد.";return;}
+ const btn=$("loginBtn");$("loginError").textContent="";btn.disabled=true;btn.textContent="جاري تسجيل الدخول...";
+ try{
+ const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error) throw error;
+ if(!data?.user) throw new Error("تم الاتصال لكن لم يتم استلام بيانات الحساب.");
+ await enter(data.user);
+ }catch(err){console.error("CRUZ login error:",err);$("loginError").textContent=err?.message||"فشل تسجيل الدخول. حاول مرة أخرى.";}
+ finally{btn.disabled=false;btn.textContent="دخول";}
 };
 
 $("logoutBtn").onclick=()=>db?.auth.signOut();
