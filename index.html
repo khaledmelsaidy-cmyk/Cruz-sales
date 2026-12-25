@@ -124,8 +124,8 @@ footer{color:#718197}
 <div id="repSignupBox" class="hidden" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px">
 <p class="muted">الحساب التجريبي مخصص لهذا البريد فقط: <b dir="ltr">khaledaboelyazaid@gmail.com</b></p>
 <div class="field"><label>اسم المندوب</label><input id="repSignupName" type="text" autocomplete="name" placeholder="اكتب اسم المندوب"></div>
-<div class="field"><label>أنشئ كلمة مرور</label><input id="repSignupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="8 أحرف على الأقل"></div>
-<button id="repSignupBtn" class="gold" type="button" style="width:100%">إنشاء الحساب</button>
+<p class="muted">هنبعت رابط تأكيد إلى البريد. افتحه من نفس الجهاز لإكمال إنشاء الحساب، ومش هتحتاج كلمة مرور في خطوة التسجيل.</p>
+<button id="repSignupBtn" class="gold" type="button" style="width:100%">إرسال رابط التأكيد</button>
 <div id="repSignupMessage" class="muted"></div>
 </div>
 </div>
@@ -487,25 +487,26 @@ $("showRepSignup").onclick=()=>{
  $("repSignupMessage").textContent="";
 };
 $("repSignupBtn").onclick=async()=>{
- const btn=$("repSignupBtn"),name=$("repSignupName").value.trim(),password=$("repSignupPassword").value;
+ const btn=$("repSignupBtn"),name=$("repSignupName").value.trim();
  $("repSignupMessage").textContent="";
  if(!db){$("repSignupMessage").textContent="قاعدة البيانات غير متصلة.";return;}
  if(name.length<2){$("repSignupMessage").textContent="اكتب اسم المندوب.";return;}
- if(password.length<8){$("repSignupMessage").textContent="كلمة المرور لازم تكون 8 أحرف على الأقل.";return;}
- btn.disabled=true;btn.textContent="جاري إنشاء الحساب...";
+ btn.disabled=true;btn.textContent="جاري إرسال رابط التأكيد...";
  try{
-   const {data,error}=await db.auth.signUp({email:DEMO_REP_EMAIL,password,options:{data:{full_name:name}}});
+   const {error}=await db.auth.signInWithOtp({
+     email:DEMO_REP_EMAIL,
+     options:{
+       shouldCreateUser:true,
+       data:{full_name:name},
+       emailRedirectTo:location.origin+location.pathname
+     }
+   });
    if(error) throw error;
-   if(data?.session&&data?.user){
-     await enter(data.user);
-     if(profile?.role==="rep") toast("تم إنشاء حساب المندوب بنجاح");
-   }else{
-     $("repSignupMessage").textContent="تم إرسال طلب التسجيل. افتح بريدك الإلكتروني وأكد الحساب، ثم ارجع وسجّل الدخول بنفس كلمة المرور.";
-   }
+   $("repSignupMessage").textContent="تم إرسال رابط الدخول إلى البريد المحدد. افتحه لإكمال إنشاء الحساب، وبعدها هتدخل CRUZ تلقائيًا بصلاحية مندوب.";
  }catch(err){
    console.error("CRUZ rep signup error:",err);
-   $("repSignupMessage").textContent=err?.message||"تعذر إنشاء الحساب. جرّب تسجيل الدخول إذا كان الحساب موجودًا بالفعل.";
- }finally{btn.disabled=false;btn.textContent="إنشاء الحساب";}
+   $("repSignupMessage").textContent=err?.message||"تعذر إرسال رابط التأكيد. حاول مرة أخرى.";
+ }finally{btn.disabled=false;btn.textContent="إرسال رابط التأكيد";}
 };
 
 $("logoutBtn").onclick=()=>db?.auth.signOut();
