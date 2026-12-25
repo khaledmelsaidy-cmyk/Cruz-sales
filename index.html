@@ -331,19 +331,19 @@ $("requestsNav").classList.toggle("hidden",profile?.role!=="manager");
 
 function deleteCell(table,row){
 if(profile?.role==="manager" || row.rep_id!==currentUser?.id) return "—";
-return \`<div class="actions"><button class="danger request-delete" data-table="\${table}" data-id="\${row.id}" style="padding:6px 9px">طلب حذف</button><button class="ghost request-edit" data-table="\${table}" data-id="\${row.id}" style="padding:6px 9px">طلب تعديل</button></div>\`;
+return `<div class="actions"><button class="danger request-delete" data-table="${table}" data-id="${row.id}" style="padding:6px 9px">طلب حذف</button><button class="ghost request-edit" data-table="${table}" data-id="${row.id}" style="padding:6px 9px">طلب تعديل</button></div>`;
 }
 function recordSummary(table,row){
-if(table==="sales") return \`بيع • \${esc(row.customer_name)} • \${money(row.quantity)} كجم × \${money(row.unit_price)} = \${money(row.total)} ج\`;
-if(table==="collections") return \`تحصيل • \${esc(row.customer_name)} • \${money(row.amount)} ج • \${esc(row.method||"")}\`;
-return \`مصروف • \${esc(row.category)} • \${esc(row.description||"")} • \${money(row.amount)} ج\`;
+if(table==="sales") return `بيع • ${esc(row.customer_name)} • ${money(row.quantity)} كجم × ${money(row.unit_price)} = ${money(row.total)} ج`;
+if(table==="collections") return `تحصيل • ${esc(row.customer_name)} • ${money(row.amount)} ج • ${esc(row.method||"")}`;
+return `مصروف • ${esc(row.category)} • ${esc(row.description||"")} • ${money(row.amount)} ج`;
 }
 function requestSummary(r){
 const d=r.proposed_data||{};
 if(r.request_type==="delete") return esc(r.reason||"طلب حذف العملية");
-if(r.target_table==="sales") return \`الكمية: \${money(d.quantity)} كجم، السعر: \${money(d.unit_price)} ج، المطعم: \${esc(d.customer_name)}، التاريخ: \${esc(d.sale_date)}\`;
-if(r.target_table==="collections") return \`المبلغ: \${money(d.amount)} ج، المطعم: \${esc(d.customer_name)}، الطريقة: \${esc(d.method||"")}\`;
-return \`المبلغ: \${money(d.amount)} ج، النوع: \${esc(d.category)}، البيان: \${esc(d.description||"")}\`;
+if(r.target_table==="sales") return `الكمية: ${money(d.quantity)} كجم، السعر: ${money(d.unit_price)} ج، المطعم: ${esc(d.customer_name)}، التاريخ: ${esc(d.sale_date)}`;
+if(r.target_table==="collections") return `المبلغ: ${money(d.amount)} ج، المطعم: ${esc(d.customer_name)}، الطريقة: ${esc(d.method||"")}`;
+return `المبلغ: ${money(d.amount)} ج، النوع: ${esc(d.category)}، البيان: ${esc(d.description||"")}`;
 }
 function renderRequests(){
 if(profile?.role!=="manager") return;
@@ -351,9 +351,9 @@ $("requestRows").innerHTML=changeRequests.map(r=>{
 const old=recordSummary(r.target_table,r.old_data||{});
 const status=r.status==="pending"?"قيد المراجعة":r.status==="approved"?"تمت الموافقة":"مرفوض";
 let actions="";
-if(r.status==="pending") actions=\`<div class="actions"><button class="gold approve-request" data-id="\${r.id}">موافقة</button><button class="danger reject-request" data-id="\${r.id}">رفض</button></div>\`;
-else if(r.status==="approved"&&r.request_type==="delete") actions=\`<button class="ghost restore-request" data-id="\${r.id}">استعادة</button>\`;
-return \`<tr><td>#\${r.id}<br><span class="muted">\${esc(r.created_at)}</span></td><td>\${r.request_type==="delete"?"حذف":"تعديل"}</td><td>\${esc(r.requester_name)}</td><td>\${esc(r.target_table)} #\${r.target_id}</td><td>\${old}</td><td>\${requestSummary(r)}</td><td>\${status}</td><td>\${actions||esc(r.manager_note||"—")}</td></tr>\`;
+if(r.status==="pending") actions=`<div class="actions"><button class="gold approve-request" data-id="${r.id}">موافقة</button><button class="danger reject-request" data-id="${r.id}">رفض</button></div>`;
+else if(r.status==="approved"&&r.request_type==="delete") actions=`<button class="ghost restore-request" data-id="${r.id}">استعادة</button>`;
+return `<tr><td>#${r.id}<br><span class="muted">${esc(r.created_at)}</span></td><td>${r.request_type==="delete"?"حذف":"تعديل"}</td><td>${esc(r.requester_name)}</td><td>${esc(r.target_table)} #${r.target_id}</td><td>${old}</td><td>${requestSummary(r)}</td><td>${status}</td><td>${actions||esc(r.manager_note||"—")}</td></tr>`;
 }).join("")||'<tr><td colspan="8">لا توجد طلبات حتى الآن</td></tr>';
 }
 
