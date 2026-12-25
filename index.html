@@ -367,7 +367,6 @@ document.body.classList.toggle("rep-mode",role!=="manager");
 document.body.classList.toggle("preview-mode",previewRepMode&&profile?.role==="manager");
 $("previewRepBtn").classList.toggle("hidden",profile?.role!=="manager");
 $("previewRepBtn").textContent=previewRepMode?"العودة لوضع المدير":"معاينة المندوب";
-$("previewRepBtn").classList.remove("hidden");
 $("loginView").classList.add("hidden");
 $("appView").classList.remove("hidden");
 $("logoutBtn").classList.remove("hidden");
