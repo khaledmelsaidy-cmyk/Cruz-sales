@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10243a">
-<title>CRUZ Sales</title>
+<meta name="theme-color" content="#090d14">
+<link rel="manifest" href="./manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CRUZ ERP">
+<title>CRUZ ERP</title>
 <style>
 :root{--navy:#10243a;--navy2:#183b59;--gold:#d8ad58;--bg:#f3f6f9;--card:#fff;--ink:#182433;--muted:#718096;--line:#e5eaf0;--green:#16845b;--red:#c44949}
 *{box-sizing:border-box}
@@ -60,6 +65,30 @@ footer{text-align:center;color:#8793a1;font-size:11px;padding:20px}
 .stat .v{font-size:20px}
 }
 </style>
+
+<style id="cruz-dark-theme">
+:root{color-scheme:dark;--navy:#080d14;--navy2:#111c2a;--gold:#d6ad5b;--bg:#080d14;--card:#111a26;--ink:#edf2f8;--muted:#9aa9ba;--line:#263548;--green:#48c995;--red:#ff7777}
+body{background:radial-gradient(ellipse at 50% -20%,#1b3046 0%,#080d14 58%);color:var(--ink);min-height:100vh}
+header{background:linear-gradient(120deg,#080d14,#14263a);border-bottom:1px solid #806333;box-shadow:0 8px 28px #0005}
+.panel,.card{background:linear-gradient(145deg,#131e2b,#0f1722);border-color:#263548;box-shadow:0 10px 28px #0003}
+.field label{color:#c1cddd}
+.field input,.field select,.field textarea{background:#0a111b;color:#f0f4f9;border-color:#33465d}
+.field input:focus,.field select:focus,.field textarea:focus{outline:1px solid var(--gold);border-color:var(--gold)}
+button{background:#c89e4d;color:#111923}
+button.gold{background:#e0b963;color:#101721}
+button.ghost{background:#1b2a3b;color:#e5edf6}
+button.danger{background:#3a2026;color:#ff9a9a}
+.nav button{background:#172536;color:#c6d3e1;border:1px solid #293d53}
+.nav button.active{background:#c89e4d;color:#101721;border-color:#c89e4d}
+.stat .v{color:#e1ba69}
+.stat .k,.muted{color:#9aa9ba}
+th{background:#172536;color:#d2dce8}
+td{border-color:#263548}
+.pill{background:#243449;color:#e3bd70}
+footer{color:#718197}
+.toast{background:#d6ad5b;color:#101721}
+#installBtn{border:1px solid #d6ad5b;background:transparent;color:#f1d18c;padding:8px 11px}
+</style>
 </head>
 <body>
 
@@ -71,6 +100,7 @@ footer{text-align:center;color:#8793a1;font-size:11px;padding:20px}
 </div>
 <div class="actions">
 <span id="userLabel" class="pill hidden"></span>
+<button id="installBtn" class="hidden">تثبيت التطبيق</button>
 <button id="logoutBtn" class="ghost hidden">خروج</button>
 </div>
 </div>
@@ -265,7 +295,12 @@ const SUPABASE_ANON_KEY = "sb_publishable_smL5GSex_Ns7gcARdhIOrw_gU4wdZ8S";
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("YOUR_") && !SUPABASE_ANON_KEY.includes("YOUR_");
 
 const $ = id => document.getElementById(id);
-let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],realtimeChannel=null;
+let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],realtimeChannel=null,deferredInstallPrompt=null;
+
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;$("installBtn").classList.remove("hidden");});
+$("installBtn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("installBtn").classList.add("hidden");};
+window.addEventListener("appinstalled",()=>toast("تم تثبيت CRUZ ERP على جهازك"));
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("PWA service worker:",err)));}
 
 function money(n){return (Number(n)||0).toLocaleString("en-EG",{maximumFractionDigits:2});}
 function dateToday(){return new Date().toISOString().slice(0,10);}
