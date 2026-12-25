@@ -439,6 +439,8 @@ async function enter(user){
  .on("postgres_changes",{event:"INSERT",schema:"public",table:"sales"},()=>{toast("تم تسجيل عملية بيع جديدة");loadData();})
  .on("postgres_changes",{event:"INSERT",schema:"public",table:"collections"},()=>{toast("تم تسجيل تحصيل جديد");loadData();})
  .on("postgres_changes",{event:"INSERT",schema:"public",table:"expenses"},()=>{toast("تم تسجيل مصروف جديد");loadData();})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"change_requests"},()=>{if(profile?.role==="manager"){toast("وصل طلب حذف أو تعديل جديد");loadData();}})
+ .on("postgres_changes",{event:"UPDATE",schema:"public",table:"change_requests"},()=>{if(profile?.role==="manager")loadData();})
  .subscribe();
  }catch(err){console.error("CRUZ enter error:",err);$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginError").textContent="تم تسجيل الدخول لكن تعذر فتح الداشبورد: "+(err?.message||"خطأ غير معروف");}
 }
