@@ -330,7 +330,7 @@ $("requestsNav").classList.toggle("hidden",profile?.role!=="manager");
 }
 
 function deleteCell(table,row){
-if(row.rep_id!==currentUser?.id && profile?.role!=="manager") return "—";
+if(profile?.role==="manager" || row.rep_id!==currentUser?.id) return "—";
 return \`<div class="actions"><button class="danger request-delete" data-table="\${table}" data-id="\${row.id}" style="padding:6px 9px">طلب حذف</button><button class="ghost request-edit" data-table="\${table}" data-id="\${row.id}" style="padding:6px 9px">طلب تعديل</button></div>\`;
 }
 function recordSummary(table,row){
@@ -352,7 +352,7 @@ const old=recordSummary(r.target_table,r.old_data||{});
 const status=r.status==="pending"?"قيد المراجعة":r.status==="approved"?"تمت الموافقة":"مرفوض";
 let actions="";
 if(r.status==="pending") actions=\`<div class="actions"><button class="gold approve-request" data-id="\${r.id}">موافقة</button><button class="danger reject-request" data-id="\${r.id}">رفض</button></div>\`;
-else if(r.status==="approved"&&r.request_type==="delete"&&r.old_data?.deleted_at) actions=\`<button class="ghost restore-request" data-id="\${r.id}">استعادة</button>\`;
+else if(r.status==="approved"&&r.request_type==="delete") actions=\`<button class="ghost restore-request" data-id="\${r.id}">استعادة</button>\`;
 return \`<tr><td>#\${r.id}<br><span class="muted">\${esc(r.created_at)}</span></td><td>\${r.request_type==="delete"?"حذف":"تعديل"}</td><td>\${esc(r.requester_name)}</td><td>\${esc(r.target_table)} #\${r.target_id}</td><td>\${old}</td><td>\${requestSummary(r)}</td><td>\${status}</td><td>\${actions||esc(r.manager_note||"—")}</td></tr>\`;
 }).join("")||'<tr><td colspan="8">لا توجد طلبات حتى الآن</td></tr>';
 }
@@ -457,17 +457,85 @@ $("loginBtn").onclick=async()=>{
 
 $("logoutBtn").onclick=()=>db?.auth.signOut();
 
-document.addEventListener("click",async e=>{
-const btn=e.target.closest(".delete-row");
-if(!btn)return;
-const table=btn.dataset.table,id=btn.dataset.id;
-if(!["sales","collections","expenses"].includes(table))return;
-if(!confirm("متأكد إنك عايز تحذف العملية رقم #"+id+"؟ لا يمكن التراجع عن الحذف."))return;
-btn.disabled=true;
-const {error}=await db.from(table).delete().eq("id",id);
-if(error){btn.disabled=false;toast("تعذر الحذف: "+error.message);return;}
-toast("تم حذف العملية #"+id);
+async function submitChangeRequest(table,id,type){
+if(!["sales","collections","expenses"].includes(table)) return;
+const list=table==="sales"?sales:table==="collections"?collections:expenses;
+const row=list.find(x=>String(x.id)===String(id));
+if(!row){toast("العملية غير موجودة");return;}
+let reason=prompt(type==="delete"?"اكتب سبب طلب الحذف (اختياري):":"اكتب سبب طلب التعديل:");
+if(reason===null)return;
+let proposed=null;
+if(type==="edit"){
+const ask=(label,value)=>prompt(label,value==null?"":String(value));
+if(table==="sales"){
+const customer=ask("اسم المطعم:",row.customer_name);if(customer===null)return;
+const qty=ask("الكمية بالكيلو:",row.quantity);if(qty===null||!Number.isFinite(Number(qty))||Number(qty)<=0){toast("الكمية غير صحيحة");return;}
+const price=ask("سعر الكيلو:",row.unit_price);if(price===null||!Number.isFinite(Number(price))||Number(price)<0){toast("السعر غير صحيح");return;}
+const date=ask("تاريخ البيع (YYYY-MM-DD):",row.sale_date);if(date===null)return;
+proposed={customer_name:customer.trim(),quantity:Number(qty),unit_price:Number(price),total:Number(qty)*Number(price),sale_date:date,notes:row.notes};
+}else if(table==="collections"){
+const customer=ask("اسم المطعم:",row.customer_name);if(customer===null)return;
+const amount=ask("المبلغ:",row.amount);if(amount===null||!Number.isFinite(Number(amount))||Number(amount)<=0){toast("المبلغ غير صحيح");return;}
+const method=ask("طريقة التحصيل:",row.method);if(method===null)return;
+const date=ask("تاريخ التحصيل (YYYY-MM-DD):",row.collection_date);if(date===null)return;
+proposed={customer_name:customer.trim(),amount:Number(amount),method,collection_date:date,notes:row.notes};
+}else{
+const category=ask("نوع المصروف:",row.category);if(category===null)return;
+const description=ask("البيان:",row.description||"");if(description===null)return;
+const amount=ask("المبلغ:",row.amount);if(amount===null||!Number.isFinite(Number(amount))||Number(amount)<=0){toast("المبلغ غير صحيح");return;}
+const date=ask("تاريخ المصروف (YYYY-MM-DD):",row.expense_date);if(date===null)return;
+proposed={category,description,amount:Number(amount),expense_date:date,notes:row.notes};
+}
+}
+const {error}=await db.from("change_requests").insert({
+request_type:type,target_table:table,target_id:Number(id),requester_id:currentUser.id,
+requester_name:profile.full_name||currentUser.email,reason:reason||null,old_data:row,proposed_data:proposed
+});
+if(error){toast("لم يتم إرسال الطلب: "+error.message);return;}
+toast(type==="delete"?"تم إرسال طلب الحذف للمدير":"تم إرسال طلب التعديل للمدير");
+}
+
+async function reviewRequest(id,decision){
+const req=changeRequests.find(x=>String(x.id)===String(id));
+if(!req||req.status!=="pending")return;
+if(decision==="approve"){
+let result;
+if(req.request_type==="delete"){
+result=await db.from(req.target_table).update({deleted_at:new Date().toISOString(),deleted_by:currentUser.id}).eq("id",req.target_id).is("deleted_at",null);
+}else{
+const allowed=req.target_table==="sales"?["customer_name","quantity","unit_price","total","sale_date","notes"]:req.target_table==="collections"?["customer_name","amount","method","collection_date","notes"]:["category","description","amount","expense_date","notes"];
+const patch={};allowed.forEach(k=>{if(Object.prototype.hasOwnProperty.call(req.proposed_data||{},k))patch[k]=req.proposed_data[k];});
+result=await db.from(req.target_table).update(patch).eq("id",req.target_id).is("deleted_at",null);
+}
+if(result.error){toast("تعذر تنفيذ الطلب: "+result.error.message);return;}
+}
+const {error}=await db.from("change_requests").update({status:decision==="approve"?"approved":"rejected",reviewed_by:currentUser.id,reviewed_at:new Date().toISOString(),manager_note:decision==="approve"?"تمت الموافقة":"تم الرفض"}).eq("id",id).eq("status","pending");
+if(error){toast("تم تنفيذ التغيير لكن تعذر تحديث حالة الطلب: "+error.message);return;}
+toast(decision==="approve"?"تم تنفيذ الطلب":"تم رفض الطلب");
 await loadData();
+}
+
+async function restoreRequest(id){
+const req=changeRequests.find(x=>String(x.id)===String(id));
+if(!req||req.request_type!=="delete"||req.status!=="approved")return;
+const {error}=await db.from(req.target_table).update({deleted_at:null,deleted_by:null}).eq("id",req.target_id);
+if(error){toast("تعذرت الاستعادة: "+error.message);return;}
+await db.from("change_requests").update({manager_note:"تمت الاستعادة بواسطة المدير"}).eq("id",id);
+toast("تمت استعادة العملية");
+await loadData();
+}
+
+document.addEventListener("click",async e=>{
+const del=e.target.closest(".request-delete");
+const edit=e.target.closest(".request-edit");
+const approve=e.target.closest(".approve-request");
+const reject=e.target.closest(".reject-request");
+const restore=e.target.closest(".restore-request");
+if(del){del.disabled=true;await submitChangeRequest(del.dataset.table,del.dataset.id,"delete");del.disabled=false;return;}
+if(edit){edit.disabled=true;await submitChangeRequest(edit.dataset.table,edit.dataset.id,"edit");edit.disabled=false;return;}
+if(approve){approve.disabled=true;await reviewRequest(approve.dataset.id,"approve");return;}
+if(reject){reject.disabled=true;await reviewRequest(reject.dataset.id,"reject");return;}
+if(restore){restore.disabled=true;await restoreRequest(restore.dataset.id);return;}
 });
 
 $("nav").onclick=e=>{
