@@ -56,23 +56,7 @@ th{background:#f6f8fa;color:#4b5d70}
 .toast{position:fixed;bottom:18px;left:18px;right:18px;max-width:480px;margin:auto;background:#173b59;color:white;padding:13px 16px;border-radius:12px;box-shadow:0 8px 30px #0002;z-index:10}
 footer{text-align:center;color:#8793a1;font-size:11px;padding:20px}
 
-/* Representative home screen */
-.rep-home{display:none;margin:4px 0 16px}
-.preview-note{display:none;margin:0 0 12px;padding:10px 12px;border:1px solid #806333;border-radius:10px;background:#2b2418;color:#f1d18c;font-size:12px}
-body.preview-mode .preview-note{display:block}
-body.preview-mode #appView form button[type="submit"]{opacity:.45;pointer-events:none}
-body.preview-mode #appView form input,body.preview-mode #appView form select,body.preview-mode #appView form textarea{opacity:.65;pointer-events:none}
-body.rep-mode .rep-home{display:block}
-body.rep-mode #page-dashboard .content-grid> .card:first-child{display:none}
-.rep-welcome{padding:18px;border:1px solid #806333;border-radius:16px;background:linear-gradient(130deg,#172b40,#0c1420);margin-bottom:12px}
-.rep-welcome h2{margin:0 0 6px;color:#f1d18c;font-size:20px}
-.rep-welcome p{margin:0;color:#bdc9d7;font-size:13px}
-.rep-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-.rep-shortcut{min-height:92px;text-align:right;padding:15px;border:1px solid #33465d;border-radius:14px;background:linear-gradient(145deg,#172638,#101a27);color:#f0f4f9;display:flex;flex-direction:column;justify-content:center;gap:7px}
-.rep-shortcut b{font-size:15px;color:#e2bb6b}
-.rep-shortcut span{font-size:12px;color:#aab8c8;font-weight:400}
-body.rep-mode #page-dashboard .grid{margin-top:12px}
-@media(max-width:760px){.rep-shortcut{min-height:88px}}
+
 @media(max-width:760px){
 .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .content-grid{grid-template-columns:1fr}
@@ -118,7 +102,6 @@ footer{color:#718197}
 </div>
 <div class="actions">
 <span id="userLabel" class="pill hidden"></span>
-<button id="previewRepBtn" class="hidden" type="button">معاينة المندوب</button>
 <button id="installBtn" class="hidden">تثبيت التطبيق</button>
 <button id="logoutBtn" class="ghost hidden">خروج</button>
 </div>
@@ -152,16 +135,6 @@ footer{color:#718197}
 </div>
 
 <section id="page-dashboard">
-<div class="rep-home">
- <div class="preview-note">أنت الآن بتعاين واجهة المندوب فقط. الحفظ والتسجيل متوقفان، ولن يتم تغيير أي بيانات.</div>
- <div class="rep-welcome"><h2>أهلاً بيك في CRUZ</h2><p>تابع شغلك وسجّل عملياتك اليومية من مكان واحد.</p></div>
- <div class="rep-shortcuts">
-  <button class="rep-shortcut" data-go-page="sales"><b>＋ تسجيل بيع</b><span>إضافة طلب مطعم جديد</span></button>
-  <button class="rep-shortcut" data-go-page="collections"><b>⇩ تسجيل تحصيل</b><span>تسجيل المبالغ المستلمة</span></button>
-  <button class="rep-shortcut" data-go-page="expenses"><b>− تسجيل مصروف</b><span>إضافة مصروفات الشغل</span></button>
-  <button class="rep-shortcut" data-go-page="debts"><b>▤ حسابات المطاعم</b><span>متابعة أرصدة المطاعم</span></button>
- </div>
-</div>
 <div class="grid">
 <div class="card stat">
 <div class="k">إجمالي المبيعات</div>
@@ -328,8 +301,8 @@ const SUPABASE_ANON_KEY = "sb_publishable_smL5GSex_Ns7gcARdhIOrw_gU4wdZ8S";
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("YOUR_") && !SUPABASE_ANON_KEY.includes("YOUR_");
 
 const $ = id => document.getElementById(id);
-let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],changeRequests=[],debtAdjustments=[],realtimeChannel=null,deferredInstallPrompt=null,previewRepMode=false;
-function uiRole(){return previewRepMode&&profile?.role==="manager"?"rep":profile?.role;}
+let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],changeRequests=[],debtAdjustments=[],realtimeChannel=null,deferredInstallPrompt=null;
+function uiRole(){return profile?.role;}
 
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;$("installBtn").classList.remove("hidden");});
 $("installBtn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("installBtn").classList.add("hidden");};
@@ -353,15 +326,11 @@ document.querySelectorAll('input[type="date"]').forEach(x=>x.value=dateToday());
 
 function showApp(){
 const role=uiRole();
-document.body.classList.toggle("rep-mode",role!=="manager");
-document.body.classList.toggle("preview-mode",previewRepMode&&profile?.role==="manager");
-$("previewRepBtn").classList.toggle("hidden",profile?.role!=="manager");
-$("previewRepBtn").textContent=previewRepMode?"العودة لوضع المدير":"معاينة المندوب";
 $("loginView").classList.add("hidden");
 $("appView").classList.remove("hidden");
 $("logoutBtn").classList.remove("hidden");
 $("userLabel").classList.remove("hidden");
-$("userLabel").textContent=(profile?.full_name||currentUser.email)+(role==="manager"?" • مدير":(previewRepMode?" • معاينة مندوب":" • مندوب"));
+$("userLabel").textContent=(profile?.full_name||currentUser.email)+(role==="manager"?" • مدير":" • مندوب");
 $("nav").querySelector('[data-page="debts"]').classList.remove("hidden");
 $("nav").querySelector('[data-page="debts"]').textContent=role==="manager"?"ديون المطاعم":"حسابات المطاعم";
 $("repSummaryTitle").textContent=role==="manager"?"ملخص المندوبين":"ملخص أدائك";
@@ -469,7 +438,7 @@ async function boot(){
  const {data,error}=await db.auth.getSession();if(error) throw error;
  if(data?.session) await enter(data.session.user);
  db.auth.onAuthStateChange((event)=>{
- if(event==="SIGNED_OUT"){currentUser=null;profile=null;previewRepMode=false;document.body.classList.remove("preview-mode","rep-mode");sales=[];collections=[];expenses=[];$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("logoutBtn").classList.add("hidden");$("userLabel").classList.add("hidden");}
+ if(event==="SIGNED_OUT"){currentUser=null;profile=null;sales=[];collections=[];expenses=[];$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("logoutBtn").classList.add("hidden");$("userLabel").classList.add("hidden");}
  });
  }catch(err){console.error("CRUZ boot error:",err);$("loginError").textContent="تعذر تشغيل التطبيق: "+(err?.message||"خطأ غير معروف");}
 }
@@ -598,10 +567,6 @@ await loadData();
 }
 
 document.addEventListener("click",async e=>{
-const previewToggle=e.target.closest("#previewRepBtn");
-if(previewToggle){previewRepMode=!previewRepMode;showApp();render();showPage("dashboard");return;}
-const shortcut=e.target.closest("[data-go-page]");
-if(shortcut){showPage(shortcut.dataset.goPage);return;}
 const writeoff=e.target.closest(".writeoff-debt");
 if(writeoff){writeoff.disabled=true;await createDebtWriteoff(writeoff.dataset.customer,Number(writeoff.dataset.balance));writeoff.disabled=false;return;}
 const del=e.target.closest(".request-delete");
