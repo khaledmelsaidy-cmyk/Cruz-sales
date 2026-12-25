@@ -326,8 +326,8 @@ $("userLabel").textContent=(profile?.full_name||currentUser.email)+(profile?.rol
 $("nav").querySelector('[data-page="debts"]').classList.toggle("hidden",profile?.role!=="manager");
 }
 
-function canDelete(row){return profile?.role==="manager" || row.rep_id===currentUser?.id;}
-function deleteCell(table,row){return canDelete(row)?`<button class="danger delete-row" data-table="${table}" data-id="${row.id}" title="حذف العملية" aria-label="حذف العملية" style="padding:6px 9px;min-width:34px">🗑</button>`:"—";}
+function canDelete(row){return true;}
+function deleteCell(table,row){return canDelete(row)?`<button class="danger delete-row" data-table="${table}" data-id="${row.id}" title="حذف العملية" aria-label="حذف العملية" style="padding:6px 9px;min-width:48px">🗑 حذف</button>`:"—";}
 
 function render(){
 const totalS=sales.reduce((a,x)=>a+Number(x.total||x.quantity*x.unit_price||0),0);
