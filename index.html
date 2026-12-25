@@ -196,7 +196,7 @@ footer{color:#718197}
 <h3 class="section-title">سجل المبيعات</h3>
 <div class="table-wrap">
 <table>
-<thead><tr><th>التاريخ</th><th>المندوب</th><th>المطعم</th><th>الكمية</th><th>الإجمالي</th></tr></thead>
+<thead><tr><th>رقم</th><th>التاريخ</th><th>المندوب</th><th>المطعم</th><th>الكمية</th><th>الإجمالي</th><th>حذف</th></tr></thead>
 <tbody id="salesRows"></tbody>
 </table>
 </div>
@@ -228,7 +228,7 @@ footer{color:#718197}
 <h3 class="section-title">سجل التحصيلات</h3>
 <div class="table-wrap">
 <table>
-<thead><tr><th>التاريخ</th><th>المندوب</th><th>المطعم</th><th>المبلغ</th><th>الطريقة</th></tr></thead>
+<thead><tr><th>رقم</th><th>التاريخ</th><th>المندوب</th><th>المطعم</th><th>المبلغ</th><th>الطريقة</th><th>حذف</th></tr></thead>
 <tbody id="collectionRows"></tbody>
 </table>
 </div>
@@ -260,7 +260,7 @@ footer{color:#718197}
 <h3 class="section-title">سجل المصروفات</h3>
 <div class="table-wrap">
 <table>
-<thead><tr><th>التاريخ</th><th>المسؤول</th><th>النوع</th><th>البيان</th><th>المبلغ</th></tr></thead>
+<thead><tr><th>رقم</th><th>التاريخ</th><th>المسؤول</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>حذف</th></tr></thead>
 <tbody id="expenseRows"></tbody>
 </table>
 </div>
@@ -326,6 +326,9 @@ $("userLabel").textContent=(profile?.full_name||currentUser.email)+(profile?.rol
 $("nav").querySelector('[data-page="debts"]').classList.toggle("hidden",profile?.role!=="manager");
 }
 
+function canDelete(row){return profile?.role==="manager" || row.rep_id===currentUser?.id;}
+function deleteCell(table,row){return canDelete(row)?`<button class="danger delete-row" data-table="${table}" data-id="${row.id}" title="حذف العملية" aria-label="حذف العملية" style="padding:6px 9px;min-width:34px">🗑</button>`:"—";}
+
 function render(){
 const totalS=sales.reduce((a,x)=>a+Number(x.total||x.quantity*x.unit_price||0),0);
 const totalC=collections.reduce((a,x)=>a+Number(x.amount||0),0);
@@ -336,11 +339,11 @@ $("totalCollections").textContent=money(totalC);
 $("totalExpenses").textContent=money(totalE);
 $("totalDebt").textContent=money(totalS-totalC);
 
-$("salesRows").innerHTML=sales.slice(0,80).map(x=>`<tr><td>${esc(x.sale_date)}</td><td>${esc(x.rep_name||"")}</td><td>${esc(x.customer_name)}</td><td>${money(x.quantity)} كجم</td><td>${money(x.total??x.quantity*x.unit_price)}</td></tr>`).join("");
+$("salesRows").innerHTML=sales.slice(0,80).map(x=>`<tr><td>#${x.id}</td><td>${esc(x.sale_date)}</td><td>${esc(x.rep_name||"")}</td><td>${esc(x.customer_name)}</td><td>${money(x.quantity)} كجم</td><td>${money(x.total??x.quantity*x.unit_price)}</td><td>${deleteCell("sales",x)}</td></tr>`).join("");
 
-$("collectionRows").innerHTML=collections.slice(0,80).map(x=>`<tr><td>${esc(x.collection_date)}</td><td>${esc(x.rep_name||"")}</td><td>${esc(x.customer_name)}</td><td>${money(x.amount)}</td><td>${esc(x.method||"")}</td></tr>`).join("");
+$("collectionRows").innerHTML=collections.slice(0,80).map(x=>`<tr><td>#${x.id}</td><td>${esc(x.collection_date)}</td><td>${esc(x.rep_name||"")}</td><td>${esc(x.customer_name)}</td><td>${money(x.amount)}</td><td>${esc(x.method||"")}</td><td>${deleteCell("collections",x)}</td></tr>`).join("");
 
-$("expenseRows").innerHTML=expenses.slice(0,80).map(x=>`<tr><td>${esc(x.expense_date)}</td><td>${esc(x.rep_name||"")}</td><td>${esc(x.category)}</td><td>${esc(x.description||"")}</td><td>${money(x.amount)}</td></tr>`).join("");
+$("expenseRows").innerHTML=expenses.slice(0,80).map(x=>`<tr><td>#${x.id}</td><td>${esc(x.expense_date)}</td><td>${esc(x.rep_name||"")}</td><td>${esc(x.category)}</td><td>${esc(x.description||"")}</td><td>${money(x.amount)}</td><td>${deleteCell("expenses",x)}</td></tr>`).join("");
 
 const repMap={};
 sales.forEach(x=>{const n=x.rep_name||"غير محدد";repMap[n]??={s:0,c:0};repMap[n].s+=Number(x.total??x.quantity*x.unit_price);});
@@ -455,7 +458,7 @@ if(error)$("loginError").textContent=error.message;
 
 $("logoutBtn").onclick=()=>db?.auth.signOut();
 
-$("nav").onclick=e=>{
+document.addEventListener("click",async e=>{\nconst btn=e.target.closest(".delete-row");\nif(!btn)return;\nconst table=btn.dataset.table,id=btn.dataset.id;\nif(!["sales","collections","expenses"].includes(table))return;\nif(!confirm("متأكد إنك عايز تحذف العملية رقم #"+id+"؟ لا يمكن التراجع عن الحذف."))return;\nbtn.disabled=true;\nconst {error}=await db.from(table).delete().eq("id",id);\nif(error){btn.disabled=false;toast("تعذر الحذف: "+error.message);return;}\ntoast("تم حذف العملية #"+id);\nawait loadData();\n});\n\n$("nav").onclick=e=>{
 const b=e.target.closest("button[data-page]");
 if(b)showPage(b.dataset.page);
 };
