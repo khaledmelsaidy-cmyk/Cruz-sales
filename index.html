@@ -119,6 +119,16 @@ footer{color:#718197}
 <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
 </div>
 <button id="loginBtn" style="width:100%">دخول</button>
+<div style="margin-top:12px">
+<button id="showRepSignup" class="ghost" type="button" style="width:100%">إنشاء حساب المندوب التجريبي</button>
+<div id="repSignupBox" class="hidden" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px">
+<p class="muted">الحساب التجريبي مخصص لهذا البريد فقط: <b dir="ltr">khaledaboelyazaid@gmail.com</b></p>
+<div class="field"><label>اسم المندوب</label><input id="repSignupName" type="text" autocomplete="name" placeholder="اكتب اسم المندوب"></div>
+<div class="field"><label>أنشئ كلمة مرور</label><input id="repSignupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="8 أحرف على الأقل"></div>
+<button id="repSignupBtn" class="gold" type="button" style="width:100%">إنشاء الحساب</button>
+<div id="repSignupMessage" class="muted"></div>
+</div>
+</div>
 <div id="loginError" class="error"></div>
 </section>
 
@@ -436,8 +446,16 @@ async function boot(){
 async function enter(user){
  try{
  currentUser=user;$("loginError").textContent="";
- const {data,error}=await db.from("profiles").select("*").eq("id",user.id).single();
- if(error||!data) throw new Error(error?.message||"الحساب غير مضاف إلى ملفات CRUZ.");
+ let {data,error}=await db.from("profiles").select("*").eq("id",user.id).maybeSingle();
+ if(error) throw error;
+ if(!data){
+   const fullName=user.user_metadata?.full_name||"مندوب CRUZ تجريبي";
+   const {error:profileError}=await db.rpc("complete_cruz_demo_rep_profile",{p_full_name:fullName});
+   if(profileError) throw new Error("الحساب غير مضاف إلى ملفات CRUZ: "+profileError.message);
+   const retry=await db.from("profiles").select("*").eq("id",user.id).single();
+   if(retry.error||!retry.data) throw new Error(retry.error?.message||"تعذر تجهيز ملف المندوب.");
+   data=retry.data;
+ }
  profile=data;showApp();setDateDefaults();await loadData();
  if(realtimeChannel) db.removeChannel(realtimeChannel);
  realtimeChannel=db.channel("cruz-live")
@@ -461,6 +479,33 @@ $("loginBtn").onclick=async()=>{
  await enter(data.user);
  }catch(err){console.error("CRUZ login error:",err);$("loginError").textContent=err?.message||"فشل تسجيل الدخول. حاول مرة أخرى.";}
  finally{btn.disabled=false;btn.textContent="دخول";}
+};
+
+const DEMO_REP_EMAIL="khaledaboelyazaid@gmail.com";
+$("showRepSignup").onclick=()=>{
+ $("repSignupBox").classList.toggle("hidden");
+ $("repSignupMessage").textContent="";
+};
+$("repSignupBtn").onclick=async()=>{
+ const btn=$("repSignupBtn"),name=$("repSignupName").value.trim(),password=$("repSignupPassword").value;
+ $("repSignupMessage").textContent="";
+ if(!db){$("repSignupMessage").textContent="قاعدة البيانات غير متصلة.";return;}
+ if(name.length<2){$("repSignupMessage").textContent="اكتب اسم المندوب.";return;}
+ if(password.length<8){$("repSignupMessage").textContent="كلمة المرور لازم تكون 8 أحرف على الأقل.";return;}
+ btn.disabled=true;btn.textContent="جاري إنشاء الحساب...";
+ try{
+   const {data,error}=await db.auth.signUp({email:DEMO_REP_EMAIL,password,options:{data:{full_name:name}}});
+   if(error) throw error;
+   if(data?.session&&data?.user){
+     await enter(data.user);
+     if(profile?.role==="rep") toast("تم إنشاء حساب المندوب بنجاح");
+   }else{
+     $("repSignupMessage").textContent="تم إرسال طلب التسجيل. افتح بريدك الإلكتروني وأكد الحساب، ثم ارجع وسجّل الدخول بنفس كلمة المرور.";
+   }
+ }catch(err){
+   console.error("CRUZ rep signup error:",err);
+   $("repSignupMessage").textContent=err?.message||"تعذر إنشاء الحساب. جرّب تسجيل الدخول إذا كان الحساب موجودًا بالفعل.";
+ }finally{btn.disabled=false;btn.textContent="إنشاء الحساب";}
 };
 
 $("logoutBtn").onclick=()=>db?.auth.signOut();
