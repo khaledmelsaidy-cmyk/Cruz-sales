@@ -129,6 +129,7 @@ footer{color:#718197}
 <button data-page="collections">التحصيلات</button>
 <button data-page="expenses">المصروفات</button>
 <button data-page="debts">ديون المطاعم</button>
+<button data-page="requests" id="requestsNav" class="hidden">طلبات الحذف والتعديل</button>
 </div>
 
 <section id="page-dashboard">
@@ -280,6 +281,7 @@ footer{color:#718197}
 </div>
 </div>
 </section>
+<section id="page-requests" class="hidden"><div class="card"><h3 class="section-title">طلبات الحذف والتعديل</h3><p class="muted">راجع الطلب والقيمة القديمة والتعديل المقترح، ثم وافق أو ارفض. الحذف المعتمد قابل للاستعادة.</p><div class="table-wrap"><table style="min-width:900px"><thead><tr><th>رقم الطلب</th><th>نوع الطلب</th><th>المندوب</th><th>العملية</th><th>التفاصيل القديمة</th><th>التعديل المقترح / السبب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="requestRows"></tbody></table></div></div></section>
 </section>
 
 <footer>CRUZ SALES • نسخة تجريبية قابلة للربط بقاعدة بيانات سحابية</footer>
@@ -295,7 +297,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_smL5GSex_Ns7gcARdhIOrw_gU4wdZ8S";
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("YOUR_") && !SUPABASE_ANON_KEY.includes("YOUR_");
 
 const $ = id => document.getElementById(id);
-let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],realtimeChannel=null,deferredInstallPrompt=null;
+let db=null,currentUser=null,profile=null,sales=[],collections=[],expenses=[],changeRequests=[],realtimeChannel=null,deferredInstallPrompt=null;
 
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;$("installBtn").classList.remove("hidden");});
 $("installBtn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("installBtn").classList.add("hidden");};
@@ -324,6 +326,7 @@ $("logoutBtn").classList.remove("hidden");
 $("userLabel").classList.remove("hidden");
 $("userLabel").textContent=(profile?.full_name||currentUser.email)+(profile?.role==="manager"?" • مدير":" • مندوب");
 $("nav").querySelector('[data-page="debts"]').classList.toggle("hidden",profile?.role!=="manager");
+$("requestsNav").classList.toggle("hidden",profile?.role!=="manager");
 }
 
 function canDelete(row){return true;}
