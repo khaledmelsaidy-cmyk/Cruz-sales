@@ -134,11 +134,11 @@ footer{color:#718197}
 
 <section id="appView" class="hidden">
 <div class="nav" id="nav">
-<button class="active" data-page="dashboard">لوحة المتابعة</button>
+<button class="active" data-page="dashboard">الرئيسية</button>
 <button data-page="sales">تسجيل المبيعات</button>
 <button data-page="collections">التحصيلات</button>
 <button data-page="expenses">المصروفات</button>
-<button data-page="debts">ديون المطاعم</button>
+<button data-page="debts">حسابات المطاعم</button>
 <button data-page="requests" id="requestsNav" class="hidden">طلبات الحذف والتعديل</button>
 </div>
 
@@ -168,7 +168,7 @@ footer{color:#718197}
 
 <div class="content-grid">
 <div class="card">
-<h3 class="section-title">ملخص المندوبين</h3>
+<h3 class="section-title" id="repSummaryTitle">ملخص المندوبين</h3>
 <div class="table-wrap">
 <table>
 <thead><tr><th>المندوب</th><th>المبيعات</th><th>التحصيلات</th></tr></thead>
@@ -337,7 +337,13 @@ $("appView").classList.remove("hidden");
 $("logoutBtn").classList.remove("hidden");
 $("userLabel").classList.remove("hidden");
 $("userLabel").textContent=(profile?.full_name||currentUser.email)+(profile?.role==="manager"?" • مدير":" • مندوب");
-$("nav").querySelector('[data-page="debts"]').classList.toggle("hidden",profile?.role!=="manager");
+$("nav").querySelector('[data-page="debts"]').classList.remove("hidden");
+$("nav").querySelector('[data-page="debts"]').textContent=profile?.role==="manager"?"ديون المطاعم":"حسابات المطاعم";
+$("repSummaryTitle").textContent=profile?.role==="manager"?"ملخص المندوبين":"ملخص أدائك";
+const debtHistoryWrap=$("debtAdjustmentsRows").closest(".table-wrap");
+const debtHistoryTitle=debtHistoryWrap.previousElementSibling;
+debtHistoryWrap.classList.toggle("hidden",profile?.role!=="manager");
+if(debtHistoryTitle) debtHistoryTitle.classList.toggle("hidden",profile?.role!=="manager");
 $("requestsNav").classList.toggle("hidden",profile?.role!=="manager");
 }
 
