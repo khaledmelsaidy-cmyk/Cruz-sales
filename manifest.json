@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "CRUZ ERP",
+  "short_name": "CRUZ",
+  "description": "نظام إدارة مبيعات وإنتاج ومخازن CRUZ",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080d14",
+  "theme_color": "#090d14",
+  "icons": [
+    {"src":"./assets/cruz-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
